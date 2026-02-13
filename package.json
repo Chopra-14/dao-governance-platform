@@ -6,6 +6,10 @@
     "node": "hardhat node"
   },
   "devDependencies": {
-    "hardhat": "2.17.0"
+    "@nomicfoundation/hardhat-toolbox": "^2.0.0",
+    "hardhat": "^2.26.2"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^4.9.5"
   }
 }

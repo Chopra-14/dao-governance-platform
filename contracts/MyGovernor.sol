@@ -2,21 +2,15 @@
 pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/governance/Governor.sol";
-import "@openzeppelin/contracts/governance/extensions/GovernorSettings.sol";
-import "@openzeppelin/contracts/governance/extensions/GovernorCountingSimple.sol";
 import "@openzeppelin/contracts/governance/extensions/GovernorVotes.sol";
 import "@openzeppelin/contracts/governance/extensions/GovernorVotesQuorumFraction.sol";
+import "@openzeppelin/contracts/governance/extensions/GovernorCountingSimple.sol";
 
-/**
- * @title MyGovernor
- * @dev DAO Governor with Standard + Quadratic Voting (OpenZeppelin v5)
- */
 contract MyGovernor is
     Governor,
-    GovernorSettings,
-    GovernorCountingSimple,
     GovernorVotes,
-    GovernorVotesQuorumFraction
+    GovernorVotesQuorumFraction,
+    GovernorCountingSimple
 {
     enum VotingType {
         Standard,
@@ -27,96 +21,68 @@ contract MyGovernor is
 
     constructor(IVotes _token)
         Governor("MyGovernor")
-        GovernorSettings(
-            1,        // voting delay (blocks)
-            45818,    // voting period (~1 week)
-            100 ether // proposal threshold
-        )
         GovernorVotes(_token)
-        GovernorVotesQuorumFraction(4) // 4% quorum
+        GovernorVotesQuorumFraction(4)
     {}
 
-    // -------- Proposal creation with voting type --------
+    function votingDelay() public pure override returns (uint256) {
+        return 1;
+    }
 
-    function proposeWithVotingType(
+    function votingPeriod() public pure override returns (uint256) {
+        return 45818;
+    }
+
+    function proposalThreshold() public pure override returns (uint256) {
+        return 0;
+    }
+
+    function quorum(uint256 blockNumber)
+        public
+        view
+        override(IGovernor, GovernorVotesQuorumFraction)
+        returns (uint256)
+    {
+        return super.quorum(blockNumber);
+    }
+
+    function proposeWithType(
         address[] memory targets,
         uint256[] memory values,
         bytes[] memory calldatas,
         string memory description,
-        VotingType votingType
+        VotingType vtype
     ) public returns (uint256) {
-        uint256 proposalId = propose(targets, values, calldatas, description);
-        proposalVotingType[proposalId] = votingType;
-        return proposalId;
+        uint256 id = propose(targets, values, calldatas, description);
+        proposalVotingType[id] = vtype;
+        return id;
     }
 
-    // -------- Quadratic voting override (v5 correct) --------
+    // OZ 4.9 _countVote HAS 5 PARAMETERS
 
- function _countVote(
-    uint256 proposalId,
-    address account,
-    uint8 support,
-    uint256 weight,
-    bytes memory params
-)
-    internal
-    override(Governor, GovernorCountingSimple)
-    returns (uint256)
-{
-    if (proposalVotingType[proposalId] == VotingType.Quadratic) {
-        uint256 quadraticWeight = sqrt(weight);
-        return super._countVote(proposalId, account, support, quadraticWeight, params);
-    } else {
-        return super._countVote(proposalId, account, support, weight, params);
+    function _countVote(
+        uint256 proposalId,
+        address account,
+        uint8 support,
+        uint256 weight,
+        bytes memory /*params*/
+    ) internal override(Governor, GovernorCountingSimple) {
+        VotingType vtype = proposalVotingType[proposalId];
+
+        if (vtype == VotingType.Quadratic) {
+            uint256 sqrtVotes = _sqrt(weight);
+            super._countVote(proposalId, account, support, sqrtVotes, "");
+        } else {
+            super._countVote(proposalId, account, support, weight, "");
+        }
     }
-}
 
-    // Integer square root
-    function sqrt(uint256 x) internal pure returns (uint256 y) {
-        if (x == 0) return 0;
+    function _sqrt(uint256 x) internal pure returns (uint256 y) {
         uint256 z = (x + 1) / 2;
         y = x;
         while (z < y) {
             y = z;
             z = (x / z + z) / 2;
         }
-    }
-
-    // -------- Required overrides --------
-
-    function votingDelay()
-        public
-        view
-        override(Governor, GovernorSettings)
-        returns (uint256)
-    {
-        return super.votingDelay();
-    }
-
-    function votingPeriod()
-        public
-        view
-        override(Governor, GovernorSettings)
-        returns (uint256)
-    {
-        return super.votingPeriod();
-    }
-
-    function quorum(uint256 blockNumber)
-        public
-        view
-        override(Governor, GovernorVotesQuorumFraction)
-        returns (uint256)
-    {
-        return super.quorum(blockNumber);
-    }
-
-    function proposalThreshold()
-        public
-        view
-        override(Governor, GovernorSettings)
-        returns (uint256)
-    {
-        return super.proposalThreshold();
     }
 }

@@ -5,36 +5,36 @@ import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 
-/**
- * @title GovernanceToken
- * @dev ERC20 governance token with voting & delegation (OpenZeppelin v5)
- */
 contract GovernanceToken is ERC20, ERC20Permit, ERC20Votes {
 
     constructor()
         ERC20("GovernanceToken", "GTK")
         ERC20Permit("GovernanceToken")
     {
-        _mint(msg.sender, 1_000_000 * 10 ** decimals());
+        _mint(msg.sender, 1_000_000 ether);
     }
 
-    // OZ v5 requires overriding _update instead of _afterTokenTransfer
+    // REQUIRED OVERRIDES (OZ 4.x)
 
-    function _update(address from, address to, uint256 value)
+    function _afterTokenTransfer(
+        address from,
+        address to,
+        uint256 amount
+    ) internal override(ERC20, ERC20Votes) {
+        super._afterTokenTransfer(from, to, amount);
+    }
+
+    function _mint(address to, uint256 amount)
         internal
         override(ERC20, ERC20Votes)
     {
-        super._update(from, to, value);
+        super._mint(to, amount);
     }
 
-    // Required override for Permit + Votes
-
-    function nonces(address owner)
-        public
-        view
-        override(ERC20Permit, Nonces)
-        returns (uint256)
+    function _burn(address account, uint256 amount)
+        internal
+        override(ERC20, ERC20Votes)
     {
-        return super.nonces(owner);
+        super._burn(account, amount);
     }
 }
