@@ -1,0 +1,11 @@
+{
+  "name": "dao-governance",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "node": "hardhat node"
+  },
+  "devDependencies": {
+    "hardhat": "2.17.0"
+  }
+}
